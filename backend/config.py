@@ -65,6 +65,8 @@ class Config:
     # is why it's the provider used across this project's siblings too.
     SENDGRID_API_KEY = os.environ.get("SENDGRID_API_KEY")
     SENDGRID_FROM = os.environ.get("SENDGRID_FROM")
+    RESEND_API_KEY = os.environ.get("RESEND_API_KEY")
+    RESEND_FROM = os.environ.get("RESEND_FROM", "onboarding@resend.dev")
 
     # Google Gemini powers the written parts of the AI features (natural-language
     # quick add, the monthly coach's wording, "ask about your spending"). Every
