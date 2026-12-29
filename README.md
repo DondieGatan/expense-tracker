@@ -23,10 +23,9 @@ rule-based path described under [AI features](#ai-features).*
 signed straight in). Then use the green **+** button to add an expense: the quick-add chips (Coffee, Lunch, Fuel...)
 fill in the category for you. Watch the dashboard and charts update, then set a monthly budget.
 
-The backend ([expense-tracker-api-hlyz.onrender.com](https://expense-tracker-api-hlyz.onrender.com)) is on Render's
-free tier, so the first request after about 15 minutes idle can take 30-50 seconds to wake up. The app retries with
-a "waking up the server" message instead of failing, and a logged-out visitor reaches the login screen immediately
-because that path does not depend on the backend being awake.
+The backend ([health check](https://expense-tracker-api-seven-lyart.vercel.app/api/health)) runs as a serverless Python function on
+Vercel, so there is no long wake-up: the first request after a quiet spell takes a few seconds at most. A logged-out
+visitor reaches the login screen immediately because that path does not depend on the backend at all.
 
 ## Architecture
 
@@ -36,7 +35,7 @@ flowchart LR
         UI[Screens] --> Client[API Client]
     end
 
-    subgraph Backend["Flask API (Render, Docker)"]
+    subgraph Backend["Flask API (Vercel serverless)"]
         Routes[Blueprints<br/>auth / expenses / budget / dashboard] --> ORM[SQLAlchemy]
     end
 
@@ -47,7 +46,7 @@ flowchart LR
 ```
 
 The database started on Azure SQL and later moved to Neon Postgres (the Azure SQL server was decommissioned);
-the API on Render, the web client on Vercel and the database on Neon are three separate providers.
+the API and the web client on Vercel and the database on Neon are deployed separately.
 
 **A lesson from the Azure SQL days:** the first Azure SQL Database was provisioned in the region closest to where the
 app was being built (UAE), not where Render actually runs its servers (Oregon, US). Every connection attempt from the
@@ -187,11 +186,10 @@ deployed backend instead — see `mobile/src/api/client.ts`.
 
 ## Deployment
 
-- **Backend**: Docker image on Render (`backend/Dockerfile`, `python:3.12-slim-bookworm`), served by gunicorn.
-  Render's native Python runtime has no `apt` access, so the image is still built through Docker even though
-  production no longer needs the ODBC driver stack that used to live there (`psycopg[binary]` bundles its own
-  `libpq`). Migrations run inside `create_app()` itself rather than as a separate step, because Render's free tier
-  has no pre-deploy command and a second cold-start cycle would slow every wake-up.
+- **Backend**: a Vercel project rooted at `backend/`. `api/index.py` exposes the Flask app to Vercel's Python
+  runtime and `vercel.json` routes every request to it. `RUN_MIGRATIONS=0` is set there so a cold start doesn't
+  re-run the Alembic check, which means a schema change has to be applied to the database before it is deployed.
+  The Docker image (`backend/Dockerfile`) and `render.yaml` still work as a fallback host.
 - **Database**: Neon Postgres (free tier).
 - **Web**: the Expo web build is deployed on Vercel and talks to the same Flask API through a locked-down CORS
   allowlist.
@@ -220,4 +218,4 @@ Actions, alongside a TypeScript check for the mobile app.
 **Mobile / web**: React Native · Expo · TypeScript · React Navigation · react-native-chart-kit ·
 react-native-reanimated
 
-**Infra**: Render (API) · Vercel (web build) · Neon (Postgres) · EAS Build (Android APK) · GitHub Actions (CI)
+**Infra**: Vercel (API and web build) · Neon (Postgres) · EAS Build (Android APK) · GitHub Actions (CI)
